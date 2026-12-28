@@ -1,0 +1,17 @@
+[project]
+name = "qr-studio"
+version = "0.1.0"
+description = "Plataforma web para generar y administrar códigos QR."
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=5.2,<6.0",
+    "Pillow>=11.0",
+    "qrcode[pil]>=8.2",
+    "PyMySQL>=1.1",
+    "python-dotenv>=1.0",
+    "gunicorn>=23,<24",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]

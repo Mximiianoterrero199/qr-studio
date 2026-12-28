@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block title %}Crear cuenta | QR Studio{% endblock %}
+{% block content %}<section class="auth-panel auth-panel-centered"><span class="eyebrow">EMPEZÁ GRATIS</span><h2>Crear cuenta</h2><p class="muted">Completá tus datos y empezá a crear códigos QR.</p>
+<form method="post" class="form-stack">{% csrf_token %}{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text|safe }}</small>{% endif %}{% for error in field.errors %}<small class="error-text">{{ error }}</small>{% endfor %}</div>{% endfor %}<button class="btn btn-dark w-100" type="submit">Crear cuenta</button></form><div class="auth-links"><a href="{% url 'login' %}">Ya tengo una cuenta</a></div></section>{% endblock %}

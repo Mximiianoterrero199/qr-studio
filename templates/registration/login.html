@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Ingresar | QR Studio{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-aside"><span class="eyebrow">QR STUDIO</span><h1>Tu presencia,<br>en un solo código.</h1><p>Creá, organizá y medí tus códigos QR desde un espacio pensado para tu negocio.</p><div class="aside-grid"><span><i class="bi bi-qr-code"></i> QR a medida</span><span><i class="bi bi-graph-up"></i> Métricas útiles</span></div></div>
+  <div class="auth-panel"><span class="eyebrow">BIENVENIDO</span><h2>Ingresar</h2><p class="muted">Accedé a tu espacio de trabajo.</p>
+    <form method="post" class="form-stack">{% csrf_token %}{% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{% if field.name == 'username' %}Usuario o correo electrónico{% else %}{{ field.label }}{% endif %}</label>{{ field }}{% for error in field.errors %}<small class="error-text">{{ error }}</small>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-dark w-100" type="submit">Entrar <i class="bi bi-arrow-right ms-1"></i></button>
+    </form><div class="auth-links"><a href="{% url 'password_reset' %}">¿Olvidaste tu contraseña?</a><span>¿Primera vez? <a href="{% url 'register' %}">Crear cuenta</a></span></div>
+  </div>
+</section>
+{% endblock %}
