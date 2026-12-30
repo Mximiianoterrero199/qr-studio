@@ -1,3 +1,6 @@
+import re
+
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import logout
@@ -5,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.db.models import F, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -150,6 +154,52 @@ def download_qr(request, pk, output_format):
     data, content_type = render_qr(qr_code, payload, output_format)
     response = HttpResponse(data, content_type=content_type)
     response["Content-Disposition"] = f'attachment; filename="qr-{qr_code.pk}.{output_format}"'
+    return response
+
+
+@login_required
+@require_POST
+def live_preview(request):
+    """Genera la vista previa con los datos del formulario, sin guardar nada."""
+    pk = request.POST.get("pk", "")
+    saved = get_object_or_404(QRCode, pk=pk, owner=request.user) if pk.isdigit() else None
+    qr_code = saved or QRCode()
+
+    fields = ("kind", "content_type", "content", "dark_color", "light_color",
+              "module_style", "finder_style", "error_correction")
+    for name in fields:
+        if name in request.POST:
+            setattr(qr_code, name, request.POST[name])
+    qr_code.transparent_background = "transparent_background" in request.POST
+    qr_code.size = 512
+    if request.POST.get("logo-clear"):
+        qr_code.logo = None
+
+    hex_color = re.compile(r"#[0-9A-Fa-f]{6}")
+    if not all(hex_color.fullmatch(c) for c in (qr_code.dark_color, qr_code.light_color)):
+        return HttpResponse("Color no válido.", status=400)
+
+    try:
+        logo = request.FILES.get("logo")
+        if logo:
+            if logo.size > 5 * 1024 * 1024:
+                raise ValidationError("El logotipo no puede superar 5 MB.")
+            logo = forms.ImageField().clean(logo)
+            if max(logo.image.size) > 4096:
+                raise ValidationError("El logotipo no puede superar 4096 × 4096 px.")
+            logo.seek(0)
+        payload = build_payload(qr_code.content_type, qr_code.content)
+        if qr_code.kind == QRCode.Kind.DYNAMIC:
+            payload = (saved.public_url(request) if saved and saved.slug
+                       else request.build_absolute_uri("/r/vista-previa/"))
+        data, content_type = render_qr(qr_code, payload, "png", logo_file=logo)
+    except ValidationError as exc:
+        return HttpResponse(" ".join(exc.messages), status=400)
+    except ValueError:
+        return HttpResponse("El contenido es demasiado largo para un QR.", status=400)
+
+    response = HttpResponse(data, content_type=content_type)
+    response["Cache-Control"] = "private, no-store"
     return response
 
 

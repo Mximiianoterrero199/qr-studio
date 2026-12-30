@@ -1,15 +1,19 @@
 {% extends 'base.html' %}
 {% block title %}Ingresar | QR Studio{% endblock %}
 {% block content %}
-<section class="login-layout">
-    <section class="login-card">
-      <header class="login-heading"><span>BIENVENIDO DE NUEVO</span><h1>Iniciar sesión</h1><p>Accedé para administrar tus códigos QR.</p></header>
+<section class="auth-shell">
+  <aside class="auth-aside">
+    <div class="auth-brand"><span class="brand-mark"><i class="bi bi-qr-code"></i></span><span>QR Studio</span></div>
+    <div class="auth-intro"><span class="auth-overline"><i></i> TU ESPACIO DE CREACIÓN</span><h1>Tu negocio,<br>en cada <em>escaneo.</em></h1><p>Diseñá códigos que se ven tan bien como funcionan. Todo lo que compartís, en un solo lugar.</p></div>
+    <div class="auth-aside-foot"><span>CREA</span><i></i><span>COMPARTE</span><i></i><span>MIDE</span></div>
+  </aside>
+  <div class="auth-panel">
+    <div class="auth-panel-heading"><span class="auth-overline">INGRESO <b>01</b></span><h2>Qué bueno verte.</h2><p>Entrá para seguir con tus códigos.</p></div>
     <form method="post" class="form-stack">{% csrf_token %}{% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
       {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{% if field.name == 'username' %}Usuario o correo electrónico{% else %}{{ field.label }}{% endif %}</label>{{ field }}{% for error in field.errors %}<small class="error-text">{{ error }}</small>{% endfor %}</div>{% endfor %}
-        <button class="btn btn-dark login-submit" type="submit">Entrar <i class="bi bi-arrow-right"></i></button>
+      <button class="btn btn-dark auth-submit" type="submit">Entrar <i class="bi bi-arrow-up-right"></i></button>
     </form>
-      <a class="login-forgot" href="{% url 'password_reset' %}">¿Olvidaste tu contraseña?</a>
-      <div class="login-signup"><span>¿No tenés una cuenta?</span><a href="{% url 'register' %}">Registrate</a></div>
-    </section>
+    <div class="auth-links"><a href="{% url 'password_reset' %}">¿Olvidaste tu contraseña?</a><span>¿Primera vez? <a href="{% url 'register' %}">Crear cuenta <i class="bi bi-arrow-up-right"></i></a></span></div>
+  </div>
 </section>
 {% endblock %}
