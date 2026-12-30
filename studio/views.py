@@ -165,6 +165,43 @@ def preview_qr(request, pk):
     return response
 
 
+@login_required
+@require_POST
+def _render_qr_form_preview(request, form):
+    if not form.is_valid():
+        return HttpResponse(status=400)
+
+    qr_code = form.save(commit=False)
+    payload = build_payload(qr_code.content_type, qr_code.content)
+    if qr_code.kind == QRCode.Kind.DYNAMIC:
+        qr_code.slug = qr_code.slug or "previewqr00000"
+        payload = qr_code.public_url(request)
+
+    data, content_type = render_qr(
+        qr_code,
+        payload,
+        logo_file=request.FILES.get("logo"),
+    )
+    response = HttpResponse(data, content_type=content_type)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_POST
+def preview_new_qr(request):
+    form = QRCodeForm(request.POST, request.FILES)
+    return _render_qr_form_preview(request, form)
+
+
+@login_required
+@require_POST
+def preview_existing_qr(request, pk):
+    qr_code = get_object_or_404(QRCode, pk=pk, owner=request.user)
+    form = QRCodeForm(request.POST, request.FILES, instance=qr_code)
+    return _render_qr_form_preview(request, form)
+
+
 def public_qr(request, slug):
     qr_code = get_object_or_404(QRCode, slug=slug, kind=QRCode.Kind.DYNAMIC)
     QRScan.objects.create(qr_code=qr_code)

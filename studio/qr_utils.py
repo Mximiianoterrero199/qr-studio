@@ -77,7 +77,7 @@ def build_payload(content_type, content):
     return value
 
 
-def render_qr(qr_code, payload, output_format="png"):
+def render_qr(qr_code, payload, output_format="png", logo_file=None):
     correction = ERROR_LEVELS.get(qr_code.error_correction, qrcode.constants.ERROR_CORRECT_M)
     qr = qrcode.QRCode(
         version=None,
@@ -112,7 +112,9 @@ def render_qr(qr_code, payload, output_format="png"):
 
     matrix = qr.get_matrix()
     box = max(3, qr_code.size // len(matrix))
-    canvas_size = len(matrix) * box
+    matrix_size = len(matrix) * box
+    canvas_size = max(qr_code.size, matrix_size)
+    matrix_offset = (canvas_size - matrix_size) // 2
     if qr_code.transparent_background:
         image = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
     else:
@@ -127,9 +129,11 @@ def render_qr(qr_code, payload, output_format="png"):
         for column_index, is_dark in enumerate(row):
             if not is_dark:
                 continue
-            left = column_index * box
-            top = row_index * box
-            bounds = (left, top, left + box - 1, top + box - 1)
+            left = matrix_offset + column_index * box
+            top = matrix_offset + row_index * box
+            right = left + box - 1
+            bottom = top + box - 1
+            bounds = (left, top, right, bottom)
             in_finder = any(
                 finder_top <= row_index < finder_top + 7
                 and finder_left <= column_index < finder_left + 7
@@ -143,9 +147,14 @@ def render_qr(qr_code, payload, output_format="png"):
             else:
                 draw.rectangle(bounds, fill=qr_code.dark_color)
 
-    if qr_code.logo:
+    if qr_code.logo or logo_file:
         try:
-            with Image.open(qr_code.logo.path) as source:
+            if logo_file:
+                logo_file.seek(0)
+                logo_source = logo_file
+            else:
+                logo_source = qr_code.logo.path
+            with Image.open(logo_source) as source:
                 logo = source.convert("RGBA")
                 logo.thumbnail((canvas_size // 5, canvas_size // 5))
             padding = max(6, box)

@@ -1,3 +1,4 @@
+import io
 import re
 
 from django.contrib.auth.models import User
@@ -73,6 +74,8 @@ class QRPayloadTests(TestCase):
             build_payload("website", "javascript:alert(1)")
 
     def test_renders_png_and_svg(self):
+        from PIL import Image
+
         user = User.objects.create_user(username="qr-user", password="long-test-password")
         qr_code = QRCode.objects.create(
             owner=user,
@@ -83,8 +86,27 @@ class QRPayloadTests(TestCase):
         png, png_type = render_qr(qr_code, "https://example.com", "png")
         svg, svg_type = render_qr(qr_code, "https://example.com", "svg")
         self.assertTrue(png.startswith(b"\x89PNG"))
+        with Image.open(io.BytesIO(png)) as image:
+            self.assertEqual(image.size, (qr_code.size, qr_code.size))
         self.assertIn(b"<svg", svg[:500])
         self.assertEqual((png_type, svg_type), ("image/png", "image/svg+xml"))
+
+    def test_long_payload_keeps_modules_large_enough_to_scan(self):
+        from PIL import Image
+
+        user = User.objects.create_user(username="long-qr-user", password="long-test-password")
+        qr_code = QRCode.objects.create(
+            owner=user,
+            name="QR largo",
+            content_type=QRCode.ContentType.TEXT,
+            content="x" * 1200,
+            size=256,
+        )
+        png, _ = render_qr(qr_code, qr_code.content)
+
+        with Image.open(io.BytesIO(png)) as image:
+            self.assertGreater(image.width, qr_code.size)
+            self.assertEqual(image.width, image.height)
 
     def test_transparent_background_is_preserved_in_png_and_svg(self):
         import io
@@ -152,3 +174,66 @@ class QRAccessTests(TestCase):
         self.assertTrue(response.content.startswith(b"\x89PNG"))
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(reverse("preview_qr", args=[self.qr_code.pk])).status_code, 404)
+
+    def test_unsaved_preview_renders_uploaded_logo_without_persisting_qr(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        self.client.force_login(self.owner)
+        logo_buffer = io.BytesIO()
+        Image.new("RGB", (16, 16), (34, 107, 75)).save(logo_buffer, format="PNG")
+        saved_count = QRCode.objects.count()
+        response = self.client.post(
+            reverse("preview_new_qr"),
+            {
+                "name": "QR de prueba",
+                "kind": QRCode.Kind.STATIC,
+                "content_type": QRCode.ContentType.WEBSITE,
+                "content": "example.com",
+                "dark_color": "#17211D",
+                "light_color": "#FFFFFF",
+                "module_style": QRCode.ModuleStyle.SQUARE,
+                "finder_style": QRCode.FinderStyle.SQUARE,
+                "error_correction": QRCode.ErrorCorrection.Q,
+                "size": "512",
+                "logo": SimpleUploadedFile(
+                    "logo.png", logo_buffer.getvalue(), content_type="image/png"
+                ),
+            },
+        )
+
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertTrue(response.content.startswith(b"\x89PNG"))
+        self.assertEqual(QRCode.objects.count(), saved_count)
+
+    def test_static_edit_preview_uses_locked_content_without_persisting(self):
+        qr_code = QRCode.objects.create(
+            owner=self.owner,
+            name="QR fijo",
+            content_type=QRCode.ContentType.TEXT,
+            content="contenido fijo",
+        )
+        self.client.force_login(self.owner)
+        saved_count = QRCode.objects.count()
+        response = self.client.post(
+            reverse("preview_existing_qr", args=[qr_code.pk]),
+            {
+                "name": qr_code.name,
+                "dark_color": qr_code.dark_color,
+                "light_color": qr_code.light_color,
+                "module_style": qr_code.module_style,
+                "finder_style": qr_code.finder_style,
+                "error_correction": qr_code.error_correction,
+                "size": str(qr_code.size),
+            },
+        )
+
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertTrue(response.content.startswith(b"\x89PNG"))
+        self.assertEqual(QRCode.objects.count(), saved_count)
+
+        self.client.force_login(self.other)
+        self.assertEqual(
+            self.client.post(reverse("preview_existing_qr", args=[qr_code.pk])).status_code,
+            404,
+        )
